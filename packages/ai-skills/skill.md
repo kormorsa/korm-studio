@@ -1,13 +1,9 @@
-# korm-studio — AI Coding Instructions
+# KormCMS React App — AI Skill File
 
-## Project Overview
-FormMate is a developer toolkit built on top of [FormCMS](https://github.com/formcms/formcms) — a headless CMS backend.
-Frontend apps are built with React + TypeScript + Vite, connected to the FormCMS API.
+Guidelines and patterns for building React applications that integrate with FormCMS backend. Covers configuration, authentication, data fetching, and asset management.
 
-## Tech Stack
-- Frontend: React, TypeScript, Vite
-- Shared: `@formmate/shared` (types, operators, API client)
-- MCP Server: Node.js + Express + `@modelcontextprotocol/sdk`
+Follow these patterns when building a React frontend connected to a FormCMS backend.
+The instructions are split into two parts: **Part 1 — dev-time setup** (using MCP tools) and **Part 2 — runtime patterns** (REST API calls in your app code).
 
 # Part 1: Dev-time Setup (MCP Tools)
 
@@ -62,7 +58,7 @@ MCP tools are only available to you during development. They cannot be called fr
 
 When starting a new FormCMS-backed app, follow this order:
 
-1. **Authenticate** — call `get_login_url`, print the returned URL in your reply so the user can see it, then immediately call `login_to_formcms` and wait (up to 1200 s) for the user to log in **manually in their own browser**. Do NOT open a browser yourself or enter credentials. *(Skip this step only if an API key is already configured.)*
+1. **Authenticate** — if an API key is configured in the MCP client config, skip this step. Otherwise call `get_login_url`, print the returned URL in your reply so the user can see it, then immediately call `login_to_formcms` and wait (up to 1200 s) for the user to log in **manually in their own browser**. Do NOT open a browser yourself or enter credentials.
 2. **Call `get_server_info`** — get the `formcmsBaseUrl` (e.g. `http://localhost:5000`), use it as the proxy target in `vite.config.ts`
 3. **Call `define_entity`** — design entities and relationships (the tool guides the payload shape)
 4. **Call `get_schema`** or `list_schemas` — verify the schema was applied correctly
@@ -95,7 +91,20 @@ This section is about authenticating **your MCP session** so you can call dev-ti
 
 The MCP server supports two authentication modes:
 
-#### Browser login (recommended for interactive use)
+#### API key ✅ Preferred
+
+Pass an API key as a standard Bearer token in the MCP client configuration. This takes priority over a session cookie and requires no interactive browser login.
+
+Generate a key: **FormMate → Settings → API Key Configuration → Generate**.
+
+The API key is forwarded to FormCMS as the `X-Api-Key` header on every request.
+
+> **Important:** After adding the API key to your MCP client config, you must reload the client for the change to take effect:
+> - **Antigravity (VS Code):** `Cmd+Shift+P` → `Developer: Reload Window`
+> - **Cursor:** `Cmd+Shift+P` → `Developer: Reload Window`
+> - **Claude Desktop:** Quit and relaunch the app
+
+#### Browser login (fallback for interactive use)
 
 Each MCP client session authenticates independently. The session cookie is stored in memory only — it is cleared when the MCP server restarts or the client disconnects.
 
@@ -113,26 +122,6 @@ Each MCP client session authenticates independently. The session cookie is store
 > - Do NOT open a browser and type usernames or passwords yourself.
 > - Do NOT try default, example, or random credentials.
 > - The ONLY correct action is: call `get_login_url`, show the URL to the user in your reply, then call `login_to_formcms` and wait. The user must complete login manually in their own browser.
-
-#### API key (for testing and CI)
-
-Pass an API key as a standard Bearer token in the MCP client configuration. This takes priority over a session cookie.
-
-```json
-// Example: Claude Desktop config (claude_desktop_config.json)
-{
-  "mcpServers": {
-    "formcms": {
-      "url": "http://localhost:3002/mcp/sse",
-      "headers": {
-        "Authorization": "Bearer <your-api-key>"
-      }
-    }
-  }
-}
-```
-
-The API key is forwarded to FormCMS as the `X-Api-Key` header on every request.
 
 ---
 
@@ -327,6 +316,8 @@ export function App() {
 - Always check `res.error` on auth calls — never rely on thrown exceptions.
 - Call SWR's `mutate()` after login/logout to sync the cached session without a full page reload.
 - Use `userInfo.roles` for access control (e.g. `'admin'`).
+
+---
 
 ## Entity API (Runtime)
 
@@ -636,10 +627,7 @@ function getFullAssetUrl(path: string) {
 <img src={getFullAssetUrl(post.featured_image)} alt="Featured" />
 ```
 
-## Coding Guidelines
-- Use a Vite proxy (in `vite.config.ts`) for `/api` requests to avoid CORS issues.
-- Prefer named exports for components.
-- Use functional components with hooks only.
+---
 
 ## UI Guidelines
 - Use **Lucide React** for icons.
